@@ -1,6 +1,30 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tanjong Table</title><link rel="stylesheet" href="/assets/style.css"><script defer src="/assets/app.js"></script></head><body>
-<header><div><p>Singapore café · Pickup orders</p><h1>Tanjong Table</h1></div></header>
-<main><p id="notice" role="status"></p><div class="layout"><section><h2>Menu</h2><div id="menu"></div><button id="reload-menu" hidden>Retry loading menu</button></section><section class="cart"><h2>Your cart</h2><div id="cart"></div><p id="total"></p><button id="place" disabled>Review &amp; Checkout</button></section></div>
+<header class="topbar"><div class="shell bar">
+<a class="brand" href="/">tanjong<span>.</span></a>
+<nav aria-label="Main navigation"><a href="#browse">Menu</a><a href="#orders">Orders</a></nav>
+<a class="cart-link" href="#cart-panel">Cart <span id="cart-count">0</span></a>
+</div></header>
+<main class="shell">
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-copy"><p class="eyebrow">TANJONG TABLE · SINGAPORE</p>
+  <h1 id="hero-title">Local favourites,<br>ready for pickup.</h1>
+  <p>Rice bowls, sourdough toast and a good kopi.</p>
+  <a class="hero-link" href="#browse">Explore the menu ↓</a></div>
+  <div class="hero-photo" role="img" aria-label="Singapore chicken rice bowl"></div>
+</section>
+<p id="notice" role="status"></p>
+<div class="layout"><section id="browse" aria-labelledby="menu-title">
+  <h2 id="menu-title">Our menu</h2>
+  <label class="search-label" for="search">Search the menu</label>
+  <input type="search" id="search" placeholder="Try kopi or chicken rice">
+  <div class="filters" aria-label="Menu categories">
+    <button type="button" data-category="All" aria-pressed="true">All</button><button type="button" data-category="Meals" aria-pressed="false">Meals</button><button type="button" data-category="Drinks" aria-pressed="false">Drinks</button><button type="button" data-category="Desserts" aria-pressed="false">Desserts</button>
+  </div>
+  <div id="menu"></div><button id="reload-menu" hidden>Retry loading menu</button>
+</section><aside class="cart" id="cart-panel" aria-labelledby="cart-title">
+  <h2 id="cart-title">Your cart</h2><p class="cart-caption">Pickup at Tanjong Table</p><div id="cart"></div>
+  <p id="total"></p><button id="place" disabled>Review &amp; Checkout</button>
+</aside></div>
 <dialog id="checkout" aria-labelledby="checkout-title">
   <h2 id="checkout-title">Review your order</h2>
   <div id="checkout-items"></div>
@@ -25,6 +49,6 @@
   <p>Order status updates every 40 seconds.</p>
   <div id="receipt" aria-live="polite"></div>
 </section>
-<section><div class="section-heading"><h2>Order history</h2><button id="refresh">Refresh status</button></div><p>Order status updates every 40 seconds.</p><div id="history"></div></section>
-<details><summary>Staff kitchen view</summary><form id="staff-form"><label for="token">Staff token</label><input id="token" type="password" required><button>Load kitchen orders</button></form><div id="staff"></div></details>
+<section id="orders" class="orders"><div class="section-heading"><h2>Order history</h2><button id="refresh">Refresh status</button></div><p>Order status updates every 40 seconds.</p><div id="history"></div></section>
+<details class="staff"><summary>Staff kitchen view</summary><form id="staff-form"><label for="token">Staff token</label><input id="token" type="password" required><button>Load kitchen orders</button></form><div id="staff"></div></details>
 </main></body></html>

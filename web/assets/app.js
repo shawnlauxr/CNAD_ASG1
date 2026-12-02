@@ -26,22 +26,70 @@ function button(label, action) {
   control.addEventListener('click', action);
   return control;
 }
+const menuPresentation = {
+  1: {name:'Chicken Rice Bowl', category:'Meals', photo:'chicken.jpg'},
+  2: {name:'Mushroom Toast', category:'Meals', photo:'toast.jpg'},
+  3: {name:'Iced Kopi', category:'Drinks', photo:'kopi.jpg'},
+  4: {name:'Pandan Cake', category:'Desserts', photo:'pandan.jpg'}
+};
+let menuItems = null;
+let category = 'All';
+
+function renderMenu() {
+  if (!menuItems) return;
+  const query = el('search').value.trim().toLowerCase();
+  const cards = [];
+  for (const item of menuItems) {
+    const presentation = menuPresentation[item.id];
+    const match = presentation?.name === item.name ? presentation : null;
+    if (category !== 'All' && category !== match?.category) continue;
+    if (![item.name,item.description].join(' ').toLowerCase().includes(query)) continue;
+    const card = node('article','');
+    card.className = 'menu-card';
+    const media = node('div','');
+    media.className = 'menu-media';
+    if (match) {
+      const photo = document.createElement('img');
+      photo.src = '/assets/' + match.photo;
+      photo.alt = '';
+      photo.loading = 'lazy';
+      media.append(photo);
+    }
+    const body = node('div','');
+    body.className = 'menu-body';
+    const footer = node('div','');
+    footer.className = 'menu-footer';
+    const add = button('+ Add',() => setQuantity(item,(cart.get(item.id)?.quantity || 0)+1));
+    add.setAttribute('aria-label','Add '+item.name+' to cart');
+    footer.append(node('strong',money(item.price)),add);
+    body.append(node('h3',item.name),node('p',item.description),footer);
+    card.append(media,body);
+    cards.push(card);
+  }
+  el('menu').replaceChildren(...(cards.length ? cards : [node('p','No menu items match your search.')]));
+}
+
 async function loadMenu() {
   el('menu').replaceChildren(node('p','Loading menu…'));
   el('reload-menu').hidden = true;
   try {
-    const items = await api('/api/menu');
-    el('menu').replaceChildren(...items.map(item => {
-      const card = node('article','');
-      card.append(node('strong',item.name + ' · ' + money(item.price)),node('p',item.description),
-        button('Add to cart',() => { if (!placing) setQuantity(item,(cart.get(item.id)?.quantity || 0)+1); }));
-      return card;
-    }));
+    menuItems = await api('/api/menu');
+    renderMenu();
   } catch (error) {
     el('menu').replaceChildren(node('p',error.message));
     el('reload-menu').hidden = false;
   }
 }
+
+const filters = [...document.querySelectorAll('[data-category]')];
+for (const filter of filters) {
+  filter.addEventListener('click', () => {
+    category = filter.dataset.category;
+    for (const chip of filters) chip.setAttribute('aria-pressed', String(chip === filter));
+    renderMenu();
+  });
+}
+el('search').addEventListener('input',renderMenu);
 function setQuantity(item, quantity) {
   if (placing) return;
   if (quantity > 10) { notices('Maximum 10 of each item.'); return; }
@@ -63,6 +111,7 @@ function renderCart() {
   }));
   if (!entries.length) el('cart').append(node('p','Your cart is empty.'));
   el('total').textContent = 'Total ' + money(entries.reduce((sum,item) => sum+item.price*item.quantity,0));
+  el('cart-count').textContent = entries.reduce((sum,item) => sum + item.quantity,0);
   el('place').disabled = placing || !entries.length;
 }
 function orderCard(order) {
