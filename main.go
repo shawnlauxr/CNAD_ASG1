@@ -230,7 +230,7 @@ func (a App) attemptPayment(w http.ResponseWriter,r *http.Request,o Order,status
 func scanOrder(row interface{ Scan(...any) error })(Order,error){
  var o Order
  var items string
- err:=row.Scan(&o.ID,&o.Created,&o.Status,&o.Total,&items,&o.PickupName,&o.PickupAt
+ err := row.Scan(&o.ID, &o.Created, &o.Status, &o.Total, &items, &o.PickupName, &o.PickupAt)
  if err==nil{err=json.Unmarshal([]byte(items),&o.Items)}
  return o,err
 }
