@@ -32,7 +32,7 @@ The menu and order services own separate embedded SQLite databases. The order se
 2. Copy `.env.example` to `.env` and set `STAFF_TOKEN` to a long unique secret. For a deterministic demo, set `PAYMENT_SUCCESS_RATE=1`. The default, 0.80, allows random rejection. Use `0` to reproduce rejection.
 3. Run `docker compose up -d --build --wait` from this directory. Run `docker compose ps` to see each service's health. A first build requires access to Docker Hub and the Go module proxy.
 4. Visit [http://localhost:8080](http://localhost:8080). For a mobile demo, use the laptop's LAN address and the published port on the same trusted network.
-5. Browse and add items, select **Review & Checkout**, enter a pickup name and choose ASAP or a time within the next seven days. Select **Pay Now (Simulated)** to pay and open the itemised order screen. Open **Order history** to see its payment and pickup status. While the page is open, the history refreshes automatically every 40 seconds. Use **Refresh status** to check immediately. Open **Staff kitchen view**, enter your configured token and load the orders. Progress a paid order from Preparing to Ready to Collected.
+5. Browse and add items, select **Review & Checkout**, enter a pickup name and choose ASAP or a time within the next seven days. Select **Pay Now (Simulated)** to pay and open the itemised order screen. Open **Order history** to see its payment and pickup status. While the page is open, the history refreshes automatically every 40 seconds. Use **Refresh status** to check immediately. Open **Staff kitchen** at `/staff`, enter your configured token and load the orders. Progress a paid order from Preparing to Ready to Collected.
 6. Run `docker compose down` to stop the stack. A normal restart or rebuild preserves both named volumes.
 
 `APP_PORT` changes the published port. The default setup uses local HTTP. For an HTTPS deployment, terminate TLS in front of the frontend and set `COOKIE_SECURE=true` before putting the app into service.
@@ -45,6 +45,7 @@ The menu and order services own separate embedded SQLite databases. The order se
 | GET /api/menu | Menu | Lists available items. |
 | PUT /api/staff/menu | Menu | Adds or updates a menu item. Requires staff bearer token and JSON with id, name, description and price in cents. |
 | POST /api/orders | Order | Uses current menu prices and records the order. Accepts JSON such as `{"items":[{"id":1,"quantity":2}],"pickup_name":"Demo Customer","pickup_at":""}`. Use an empty pickup time for ASAP, or send an RFC3339 timestamp for scheduled pickup. Requires browser session. |
+| GET /api/orders/{id} | Order | Returns the session-owned order for the pickup tracking screen. |
 | GET /api/orders | Order | Lists up to 100 orders for the current browser session. |
 | POST /api/orders/{id}/retry | Order | Retries a failed simulated payment for a session-owned order. |
 | GET /api/staff/orders | Order | Lists paid kitchen orders. Requires staff bearer token. |
@@ -60,7 +61,7 @@ The browser keeps history in the current browser profile through a random, HttpO
 |---|---|
 | 0:00–1:00 | Explain the café pickup workflow and show the architecture and Compose health. |
 | 1:00–3:00 | Open the site and place two Chicken Rice Bowls. Explain the server-calculated S$13.80 from live menu prices. |
-| 3:00–4:30 | Open the kitchen view with a staff token. Set Preparing, then Ready. Refresh customer history. |
+| 3:00–4:30 | Open `/staff` in another tab and enter your staff token. Set Preparing, then Ready. Refresh customer history. |
 | 4:30–6:00 | Run `docker compose stop payment`. Place a new order. History remains available and the new order shows a payment failure. Run `docker compose start payment` and retry from the saved order screen. |
 | 6:00–7:30 | Run `docker compose up -d --force-recreate --wait menu order`. Reload in the same browser profile to show the order and menu persisted. |
 | 7:30–8:30 | Show the private network, non-root Dockerfiles, staff authorisation and parameterised queries. |

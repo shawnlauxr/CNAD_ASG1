@@ -4,7 +4,8 @@ const money = cents => currency.format(cents / 100);
 const cart = new Map();
 const notices = message => { el('notice').textContent = message; };
 let placing = false;
-let selectedOrder = null;
+const trackingPage = Boolean(el('receipt'));
+const selectedOrder = trackingPage ? new URLSearchParams(location.search).get('order') : null;
 let historyRequest = 0;
 let renderedOrders = null;
 const retryingOrders = new Set();
@@ -89,7 +90,7 @@ for (const filter of filters) {
     renderMenu();
   });
 }
-el('search').addEventListener('input',renderMenu);
+el('search')?.addEventListener('input',renderMenu);
 function setQuantity(item, quantity) {
   if (placing) return;
   if (quantity > 10) { notices('Maximum 10 of each item.'); return; }
@@ -146,17 +147,31 @@ const stageNames = {
   COLLECTED:'Collected'
 };
 
-function renderReceipt(order, focus = false) {
-  selectedOrder = order.id;
-  el('confirmation').hidden = false;
-  el('confirmation-title').textContent = stages.includes(order.status) ? 'Order confirmed' : 'Order details';
+const waitingMessages = {
+  PAID: ["We've got your order!", "The kitchen will start preparing your pickup shortly."],
+  PREPARING: ["Your food is on the way to the pickup counter!", "The kitchen is preparing your order. We'll let you know here when it's ready."],
+  READY: ["Ready for pickup!", "Head to the Tanjong Table counter and give your pickup name."],
+  COLLECTED: ["Order collected", "Thanks for ordering from Tanjong Table."],
+  PAYMENT_PENDING: ["Processing payment", "We're waiting for the payment service to respond."],
+  PAYMENT_FAILED: ["Payment needs another try", "Your order is saved. Retry payment below."]
+};
+
+function trackingURL(id) {
+  return '/track?order=' + encodeURIComponent(id);
+}
+
+function renderReceipt(order) {
   const receipt = el('receipt');
-  receipt.replaceChildren(
-    node('p','Order #' + order.id.slice(0,8)),
-    node('p','Pickup: ' + pickupDetails(order)),
-    node('p','Status: ' + stageNames[order.status]),
-    ...itemisedSummary(order.items, order.total)
-  );
+  const [title, detail] = waitingMessages[order.status] || ['Order update','Check again shortly.'];
+  const banner = node('div','');
+  banner.className = 'waiting-banner';
+  banner.append(node('h2',title),node('p',detail));
+  const meter = document.createElement('progress');
+  meter.max = stages.length;
+  meter.value = stages.indexOf(order.status) + 1;
+  meter.setAttribute('aria-label','Pickup progress');
+  banner.append(meter);
+  receipt.replaceChildren(banner);
   const tracking = node('ol','');
   tracking.className = 'tracking';
   tracking.setAttribute('aria-label','Order progress');
@@ -165,7 +180,11 @@ function renderReceipt(order, focus = false) {
     if (stage === order.status) step.setAttribute('aria-current','step');
     tracking.append(step);
   }
-  receipt.append(tracking);
+  receipt.append(tracking,
+    node('p','Order #' + order.id.slice(0,8)),
+    node('p','Pickup: ' + pickupDetails(order)),
+    ...itemisedSummary(order.items, order.total)
+  );
   if (order.status === 'PAYMENT_FAILED') {
     receipt.append(node('p','Payment was declined or the service did not respond. Retry this saved order.'));
     const retry = button('Retry payment', async () => {
@@ -190,12 +209,24 @@ function renderReceipt(order, focus = false) {
     if (retry.disabled) retry.textContent = 'Processing payment…';
     receipt.append(retry);
   }
-  if (focus) el('confirmation-title').focus();
+
 }
 
 async function history(background = false) {
   const request = ++historyRequest;
   try {
+    if (trackingPage) {
+      if (!selectedOrder) {
+        el('receipt').replaceChildren(node('p','Choose an order from Order history.'));
+        return;
+      }
+      const order = await api('/api/orders/' + encodeURIComponent(selectedOrder));
+      if (request !== historyRequest) return;
+      const snapshot = JSON.stringify(order);
+      if (!background || renderedOrders !== snapshot) renderReceipt(order);
+      renderedOrders = snapshot;
+      return;
+    }
     const orders = await api('/api/orders');
     if (request !== historyRequest) return;
     const snapshot = JSON.stringify(orders);
@@ -203,16 +234,16 @@ async function history(background = false) {
     renderedOrders = snapshot;
     el('history').replaceChildren(...orders.map(order => {
       const card = orderCard(order);
-      card.append(button('View order #' + order.id.slice(0,8), () => renderReceipt(order,true)));
+      const link = node('a','Track order #' + order.id.slice(0,8));
+      link.href = trackingURL(order.id);
+      card.append(link);
       return card;
     }));
     if (!orders.length) el('history').append(node('p','No orders yet.'));
-    const active = orders.find(order => order.id === selectedOrder);
-    if (active) renderReceipt(active);
   } catch(error) {
     if (request !== historyRequest || (background && renderedOrders !== null)) return;
     renderedOrders = null;
-    el('history').replaceChildren(node('p',error.message));
+    el(trackingPage ? 'receipt' : 'history').replaceChildren(node('p',error.message));
   }
 }
 
@@ -222,12 +253,12 @@ function updatePickupField() {
   el('pickup-time').required = scheduled;
 }
 
-el('pickup-option').addEventListener('change', updatePickupField);
-el('back-to-cart').addEventListener('click', () => el('checkout').close());
-el('checkout').addEventListener('cancel', event => {
+el('pickup-option')?.addEventListener('change', updatePickupField);
+el('back-to-cart')?.addEventListener('click', () => el('checkout').close());
+el('checkout')?.addEventListener('cancel', event => {
   if (placing) event.preventDefault();
 });
-el('place').addEventListener('click', () => {
+el('place')?.addEventListener('click', () => {
   const items = [...cart.values()];
   el('checkout-items').replaceChildren(...itemisedSummary(items,
     items.reduce((sum,item) => sum + item.price * item.quantity,0)));
@@ -236,7 +267,7 @@ el('place').addEventListener('click', () => {
   el('checkout').showModal();
 });
 
-el('checkout-form').addEventListener('submit', async event => {
+el('checkout-form')?.addEventListener('submit', async event => {
   event.preventDefault();
   if (placing || !cart.size) return;
   const pickupName = el('pickup-name').value.trim();
@@ -262,7 +293,7 @@ el('checkout-form').addEventListener('submit', async event => {
     order = await api('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     cart.clear();
     el('checkout').close();
-    renderReceipt(order,true);
+    location.assign(trackingURL(order.id));
   } catch(error) {
     el('checkout-message').textContent = error.message;
   } finally {
@@ -270,7 +301,6 @@ el('checkout-form').addEventListener('submit', async event => {
     controls.forEach(id => { el(id).disabled = false; });
     renderCart();
   }
-  if (order) await history();
 });
 
 async function kitchen(event) {
@@ -287,7 +317,6 @@ async function kitchen(event) {
         try {
           await api('/api/staff/orders/'+order.id,{method:'PATCH',headers,body:JSON.stringify({status:next})});
           await kitchen();
-          await history();
         } catch(error) { notices(error.message); await kitchen(); }
       }));
       return card;
@@ -295,10 +324,14 @@ async function kitchen(event) {
     if (!orders.length) el('staff').append(node('p','No paid orders.'));
   } catch(error) { el('staff').replaceChildren(node('p',error.message)); }
 }
-el('refresh').addEventListener('click',() => history());
-el('reload-menu').addEventListener('click',loadMenu);
-el('staff-form').addEventListener('submit',kitchen);
-renderCart();
-loadMenu();
-history();
-setInterval(() => { void history(true); }, 40_000);
+el('refresh')?.addEventListener('click',() => history());
+el('reload-menu')?.addEventListener('click',loadMenu);
+el('staff-form')?.addEventListener('submit',kitchen);
+if (el('menu')) {
+  renderCart();
+  loadMenu();
+}
+if (trackingPage || el('history')) {
+  history();
+  setInterval(() => { void history(true); }, 40_000);
+}

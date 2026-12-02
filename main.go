@@ -237,6 +237,15 @@ func scanOrder(row interface{ Scan(...any) error })(Order,error){
 
 const orderFields="SELECT id,created,status,total,items,pickup_name,pickup_at FROM orders"
 
+func(a App)orderDetails(w http.ResponseWriter,r *http.Request){
+ session:=customer(r)
+ if session==""{fail(w,401,"Open the menu to start an ordering session");return}
+ order,err:=scanOrder(a.db.QueryRowContext(r.Context(),orderFields+" WHERE id=? AND customer=?",r.PathValue("id"),session))
+ if errors.Is(err,sql.ErrNoRows){fail(w,404,"Order not found in this browser session");return}
+ if err!=nil{fail(w,500,"Cannot load order");return}
+ respond(w,200,order)
+}
+
 func(a App)retry(w http.ResponseWriter,r *http.Request){
  session:=customer(r)
  if session==""{fail(w,401,"Session required");return}
@@ -314,6 +323,7 @@ func main(){
   if len(a.staffToken)<16 {log.Fatal("STAFF_TOKEN must have at least 16 characters")}
   if _,err:=a.db.Exec("UPDATE orders SET status='PAYMENT_FAILED' WHERE status='PAYMENT_PENDING'");err!=nil{log.Fatal(err)}
   m.HandleFunc("POST /api/orders",a.create)
+  m.HandleFunc("GET /api/orders/{id}",a.orderDetails)
   m.HandleFunc("POST /api/orders/{id}/retry",a.retry)
   m.HandleFunc("GET /api/orders",func(w http.ResponseWriter,r *http.Request){a.history(w,r,false)})
   m.HandleFunc("GET /api/staff/orders",func(w http.ResponseWriter,r *http.Request){a.history(w,r,true)})
@@ -339,7 +349,16 @@ func main(){
    if customer(r)==""{
     http.SetCookie(w,&http.Cookie{Name:"cafe_session",Value:newID(),Path:"/",HttpOnly:true,SameSite:http.SameSiteStrictMode,Secure:env("COOKIE_SECURE","false")=="true",MaxAge:2592000})
    }
+   w.Header().Set("Cache-Control","no-cache")
    http.ServeFile(w,r,"web/index.html")
+  })
+  m.HandleFunc("GET /staff",func(w http.ResponseWriter,r *http.Request){
+   w.Header().Set("Cache-Control","no-cache")
+   http.ServeFile(w,r,"web/staff.html")
+  })
+  m.HandleFunc("GET /track",func(w http.ResponseWriter,r *http.Request){
+   w.Header().Set("Cache-Control","no-cache")
+   http.ServeFile(w,r,"web/track.html")
   })
   m.Handle("GET /assets/",http.StripPrefix("/assets/",http.FileServer(http.Dir("web/assets"))))
  default: log.Fatal("invalid role: ",role)
