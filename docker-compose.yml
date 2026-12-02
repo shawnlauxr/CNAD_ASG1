@@ -1,0 +1,52 @@
+name: tanjong-table
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      MENU_URL: http://menu:8080
+      ORDER_URL: http://order:8080
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+    depends_on:
+      menu: {condition: service_healthy}
+      order: {condition: service_healthy}
+    networks: [cafe]
+  menu:
+    build:
+      context: .
+      dockerfile: Dockerfile.menu
+    environment:
+      STAFF_TOKEN: ${STAFF_TOKEN:?Set STAFF_TOKEN in .env}
+    volumes:
+      - menu-data:/data
+    networks: [cafe]
+  order:
+    build:
+      context: .
+      dockerfile: Dockerfile.order
+    environment:
+      MENU_URL: http://menu:8080
+      PAYMENT_URL: http://payment:8080
+      STAFF_TOKEN: ${STAFF_TOKEN:?Set STAFF_TOKEN in .env}
+    depends_on:
+      menu: {condition: service_healthy}
+      payment: {condition: service_healthy}
+    volumes:
+      - order-data:/data
+    networks: [cafe]
+  payment:
+    build:
+      context: .
+      dockerfile: Dockerfile.payment
+    environment:
+      PAYMENT_SUCCESS_RATE: "${PAYMENT_SUCCESS_RATE:-0.80}"
+    networks: [cafe]
+networks:
+  cafe:
+    driver: bridge
+volumes:
+  menu-data:
+  order-data:
