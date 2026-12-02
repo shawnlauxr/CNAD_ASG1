@@ -20,13 +20,23 @@ import (
  "strconv"
  "strings"
  "time"
+ "unicode"
+ "unicode/utf8"
 
  _ "modernc.org/sqlite"
 )
 
 type Item struct { ID int `json:"id"`; Name string `json:"name"`; Description string `json:"description"`; Price int `json:"price"` }
 type Line struct { ID int `json:"id"`; Quantity int `json:"quantity"`; Name string `json:"name"`; Price int `json:"price"` }
-type Order struct { ID string `json:"id"`; Created string `json:"created"`; Status string `json:"status"`; Total int `json:"total"`; Items []Line `json:"items"` }
+type Order struct {
+ ID string `json:"id"`
+ Created string `json:"created"`
+ Status string `json:"status"`
+ Total int `json:"total"`
+ Items []Line `json:"items"`
+ PickupName string `json:"pickup_name"`
+ PickupAt string `json:"pickup_at"`
+}
 type App struct { db *sql.DB; client *http.Client; menuURL, paymentURL, staffToken string }
 
 func env(key, fallback string) string {
@@ -79,7 +89,28 @@ INSERT OR IGNORE INTO menu VALUES
 CREATE INDEX IF NOT EXISTS orders_customer ON orders(customer,created);`
  }
  if _,err = db.Exec(schema); err != nil { log.Fatal(err) }
+ if role == "order" {
+  if err := migratePickup(db); err != nil { log.Fatal(err) }
+ }
  return db
+}
+
+func migratePickup(db *sql.DB) error {
+ tx, err := db.Begin()
+ if err != nil { return err }
+ defer tx.Rollback()
+ var version int
+ if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil { return err }
+ if version == 0 {
+  for _, statement := range []string{
+   "ALTER TABLE orders ADD COLUMN pickup_name TEXT NOT NULL DEFAULT ''",
+   "ALTER TABLE orders ADD COLUMN pickup_at TEXT NOT NULL DEFAULT ''",
+   "PRAGMA user_version = 1",
+  } {
+   if _, err := tx.Exec(statement); err != nil { return err }
+  }
+ }
+ return tx.Commit()
 }
 
 func (a App) menu(w http.ResponseWriter,r *http.Request) {
@@ -121,8 +152,33 @@ func customer(r *http.Request) string {
 func (a App) create(w http.ResponseWriter,r *http.Request) {
  session:=customer(r)
  if session=="" {fail(w,401,"Open the home page to start a session");return}
- var request struct { Items []struct { ID int `json:"id"`; Quantity int `json:"quantity"` } `json:"items"` }
+ var request struct {
+  Items []struct {
+   ID int `json:"id"`
+   Quantity int `json:"quantity"`
+  } `json:"items"`
+  PickupName *string `json:"pickup_name"`
+  PickupAt string `json:"pickup_at"`
+ }
  if !readJSON(w,r,&request){return}
+ pickupName := ""
+ if request.PickupName != nil {
+  pickupName = strings.TrimSpace(*request.PickupName)
+  if pickupName == "" || utf8.RuneCountInString(pickupName) > 60 || strings.IndexFunc(pickupName, unicode.IsControl) >= 0 {
+   fail(w, 400, "Enter a pickup name of 1 to 60 characters")
+   return
+  }
+ }
+ pickupAt := ""
+ if request.PickupAt != "" {
+  at, err := time.Parse(time.RFC3339, request.PickupAt)
+  now := time.Now()
+  if pickupName == "" || err != nil || !at.After(now) || at.After(now.Add(7*24*time.Hour)) {
+   fail(w, 400, "Choose a pickup time in the next 7 days and enter a pickup name")
+   return
+  }
+  pickupAt = at.UTC().Format(time.RFC3339)
+ }
  if len(request.Items)==0||len(request.Items)>20 {fail(w,400,"Choose between 1 and 20 menu items");return}
  req,err:=http.NewRequestWithContext(r.Context(),http.MethodGet,a.menuURL+"/api/menu",nil)
  if err!=nil {fail(w,503,"Menu temporarily unavailable");return}
@@ -133,7 +189,7 @@ func (a App) create(w http.ResponseWriter,r *http.Request) {
  if res.StatusCode!=200 || json.NewDecoder(io.LimitReader(res.Body,65536)).Decode(&menu)!=nil {fail(w,503,"Menu temporarily unavailable");return}
  items:=make(map[int]Item)
  for _,item:=range menu{items[item.ID]=item}
- order:=Order{ID:newID(),Created:time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z"),Status:"PAYMENT_FAILED"}
+ order:=Order{ID:newID(),Created:time.Now().UTC().Format("2006-01-02T15:04:05.000000000Z"),Status:"PAYMENT_FAILED",PickupName:pickupName,PickupAt:pickupAt}
  seen:=map[int]bool{}
  for _,line:=range request.Items{
   item,ok:=items[line.ID]
@@ -144,7 +200,7 @@ func (a App) create(w http.ResponseWriter,r *http.Request) {
  }
  encoded,err:=json.Marshal(order.Items)
  if err!=nil {fail(w,500,"Cannot encode order");return}
- if _,err=a.db.ExecContext(r.Context(),"INSERT INTO orders VALUES(?,?,?,?,?,?)",order.ID,session,order.Created,order.Status,order.Total,string(encoded));err!=nil{fail(w,500,"Cannot save order");return}
+ if _,err=a.db.ExecContext(r.Context(),"INSERT INTO orders(id,customer,created,status,total,items,pickup_name,pickup_at) VALUES(?,?,?,?,?,?,?,?)",order.ID,session,order.Created,order.Status,order.Total,string(encoded),order.PickupName,order.PickupAt);err!=nil{fail(w,500,"Cannot save order");return}
  a.attemptPayment(w,r,order,201)
 }
 
@@ -174,12 +230,12 @@ func (a App) attemptPayment(w http.ResponseWriter,r *http.Request,o Order,status
 func scanOrder(row interface{ Scan(...any) error })(Order,error){
  var o Order
  var items string
- err:=row.Scan(&o.ID,&o.Created,&o.Status,&o.Total,&items)
+ err:=row.Scan(&o.ID,&o.Created,&o.Status,&o.Total,&items,&o.PickupName,&o.PickupAt
  if err==nil{err=json.Unmarshal([]byte(items),&o.Items)}
  return o,err
 }
 
-const orderFields="SELECT id,created,status,total,items FROM orders"
+const orderFields="SELECT id,created,status,total,items,pickup_name,pickup_at FROM orders"
 
 func(a App)retry(w http.ResponseWriter,r *http.Request){
  session:=customer(r)

@@ -1,6 +1,30 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tanjong Table</title><link rel="stylesheet" href="/assets/style.css"><script defer src="/assets/app.js"></script></head><body>
 <header><div><p>Singapore café · Pickup orders</p><h1>Tanjong Table</h1></div></header>
-<main><p id="notice" role="status"></p><div class="layout"><section><h2>Menu</h2><div id="menu"></div><button id="reload-menu" hidden>Retry loading menu</button></section><section class="cart"><h2>Your cart</h2><div id="cart"></div><p id="total"></p><button id="place" disabled>Place pickup order</button></section></div>
-<section><div class="section-heading"><h2>Order history</h2><button id="refresh">Refresh status</button></div><div id="history"></div></section>
+<main><p id="notice" role="status"></p><div class="layout"><section><h2>Menu</h2><div id="menu"></div><button id="reload-menu" hidden>Retry loading menu</button></section><section class="cart"><h2>Your cart</h2><div id="cart"></div><p id="total"></p><button id="place" disabled>Review &amp; Checkout</button></section></div>
+<dialog id="checkout" aria-labelledby="checkout-title">
+  <h2 id="checkout-title">Review your order</h2>
+  <div id="checkout-items"></div>
+  <form id="checkout-form">
+    <label for="pickup-name">Pickup name</label>
+    <input id="pickup-name" name="pickup-name" autocomplete="name" required maxlength="60">
+    <label for="pickup-option">Pickup time</label>
+    <select id="pickup-option"><option value="asap">As soon as possible</option><option value="scheduled">Choose a time</option></select>
+    <div id="pickup-time-field" hidden>
+      <label for="pickup-time">Pickup date and time (your device time zone)</label>
+      <input id="pickup-time" type="datetime-local">
+    </div>
+    <p id="checkout-message" role="status"></p>
+    <div class="checkout-actions">
+      <button type="button" id="back-to-cart">Back to cart</button>
+      <button type="submit" id="pay-now">Pay Now (Simulated)</button>
+    </div>
+  </form>
+</dialog>
+<section id="confirmation" hidden aria-labelledby="confirmation-title">
+  <h2 id="confirmation-title" tabindex="-1">Order details</h2>
+  <p>Order status updates every 40 seconds.</p>
+  <div id="receipt" aria-live="polite"></div>
+</section>
+<section><div class="section-heading"><h2>Order history</h2><button id="refresh">Refresh status</button></div><p>Order status updates every 40 seconds.</p><div id="history"></div></section>
 <details><summary>Staff kitchen view</summary><form id="staff-form"><label for="token">Staff token</label><input id="token" type="password" required><button>Load kitchen orders</button></form><div id="staff"></div></details>
 </main></body></html>
