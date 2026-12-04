@@ -4,6 +4,9 @@ Tanjong Table is a prototype for a Singapore café that takes pickup orders. Cus
 
 ## Architecture
 
+![Tanjong Table solution architecture](docs/solution-architecture.png)
+
+
 ```mermaid
 flowchart TD
   Browser["Customer or kitchen browser"]
