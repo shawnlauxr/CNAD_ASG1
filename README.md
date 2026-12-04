@@ -58,24 +58,3 @@ The menu and order services own separate embedded SQLite databases. The order se
 
 The browser keeps history in the current browser profile through a random, HttpOnly, SameSite cookie. Staff endpoints require an environment-supplied token and enforce allowed status changes. Inputs are size-limited and validated, SQL uses bound parameters, containers run as a non-root user, and the frontend is the only published port. The shared staff token and session-only customer history are prototype trade-offs. The application has no individual staff accounts or image scan results.
 
-## Ten-minute live demonstration
-
-| Time | Show |
-|---|---|
-| 0:00–1:00 | Explain the café pickup workflow and show the architecture and Compose health. |
-| 1:00–3:00 | Open the site and place two Chicken Rice Bowls. Explain the server-calculated S$13.80 from live menu prices. |
-| 3:00–4:30 | Open `/staff` in another tab and enter your staff token. Set Preparing, then Ready. Refresh customer history. |
-| 4:30–6:00 | Run `docker compose stop payment`. Place a new order. History remains available and the new order shows a payment failure. Run `docker compose start payment` and retry from the saved order screen. |
-| 6:00–7:30 | Run `docker compose up -d --force-recreate --wait menu order`. Reload in the same browser profile to show the order and menu persisted. |
-| 7:30–8:30 | Show the private network, non-root Dockerfiles, staff authorisation and parameterised queries. |
-| 8:30–10:00 | Explain why separate deployments help the café and answer questions on the code. |
-
-Prepare an order before rehearsing downtime. For explicitly rejected payments, change the probability to 0 in `.env`, then run `docker compose up -d --wait payment`. Restore probability 1 before the approval demonstration. For a local API smoke test with the stack running at probability 1, run `powershell -File ./verify.ps1`.
-
-The split lets the café keep browsing and viewing order history during a payment failure. The stateless frontend and payment simulator can be replicated behind a load balancer. This project demonstrates failure isolation and persistence. Its current menu and order stores each use a single local SQLite volume. Horizontal scaling of those services would require a shared database strategy and coordination of payment attempts.
-
-## References
-
-- [Docker, Control startup and shutdown order in Compose](https://docs.docker.com/compose/how-tos/startup-order/)
-- [The Go Programming Language, Avoiding SQL injection risk](https://go.dev/doc/database/sql-injection)
-- ChatGPT assisted with the prototype implementation, Compose configuration and documentation. Record the exact interaction and your own verification in the separate Gen-AI Usage Reflection.
