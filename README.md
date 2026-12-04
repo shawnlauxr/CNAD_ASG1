@@ -7,7 +7,7 @@ Tanjong Table is a prototype for a Singapore café that takes pickup orders. Cus
 ![Tanjong Table solution architecture](docs/solution-architecture.png)
 
 
-```mermaid
+<!-- ```mermaid
 flowchart TD
   Browser["Customer or kitchen browser"]
   subgraph Net["Docker Compose bridge network: cafe"]
@@ -25,7 +25,7 @@ flowchart TD
     Order --> OrderDB
   end
   Browser -->|"HTTP · host port 8080 by default"| Front
-```
+``` -->
 
 The menu and order services own separate embedded SQLite databases. The order service snapshots item names and prices when it creates an order, so later menu changes do not alter the bill. All prices are in integer Singapore cents. The payment service holds no card or customer data and requires no external API.
 
